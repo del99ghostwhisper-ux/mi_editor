@@ -80,9 +80,9 @@ export component CurveEditor inherits Rectangle {
     in property <float> selected-x: 0;
     in property <float> selected-y: 0;
     in property <bool> has-selection: false;
-    callback pointer-event(int kind, float x-norm, float y-norm);
+    callback pointer-event(kind: int, x-norm: float, y-norm: float);
 
-    for i in 0..5 : Rectangle {
+    for i in 5 : Rectangle {
         x: 0; y: root.height * (i / 4.0);
         width: root.width; height: 1px; background: #ffffff12;
     }
@@ -216,7 +216,7 @@ component FramePickerOverlay inherits Rectangle {
 // ═══════════ FilePickerOverlay ═══════════
 component FilePickerOverlay inherits Rectangle {
     in property <[FileItem]> files: [];
-    callback picked(string path);
+    callback picked(path: string);
     callback cancel();
 
     background: #000000ee;
@@ -321,7 +321,7 @@ component KeyframePanelOverlay inherits Rectangle {
 
         HorizontalBox {
             height: 40px; spacing: 4px;
-            for i in 0..6 : Button {
+            for i in 6 : Button {
                 text: i == 0 ? "Op" : i == 1 ? "Esc" : i == 2 ? "Rot" :
                       i == 3 ? "X" : i == 4 ? "Y" : "Vol";
                 clicked => { root.select-property(i); }
