@@ -331,7 +331,7 @@ fn refresh_curve_editor(weak: &slint::Weak<EditorWindow>, state: &AppState, prop
         w.set_curve_path(path.into());
         w.set_curve_keyframes(ModelRc::new(VecModel::from(positions.into_iter().map(|p| CurveKeyframe {
             id: p.id.into(), x: p.x, y: p.y, selected: p.selected,
-        }).collect::<Vec<_>>()));
+        }).collect::<Vec<_>>())));
         w.set_curve_handle_in_x(in_h.x);
         w.set_curve_handle_in_y(in_h.y);
         w.set_curve_handle_in_visible(in_h.visible);
@@ -347,8 +347,8 @@ fn refresh_curve_editor(weak: &slint::Weak<EditorWindow>, state: &AppState, prop
 }
 
 #[cfg(target_os = "android")]
-#[unsafe(no_mangle)]
-fn android_main(app: slint::android::AndroidApp) {
+#[no_mangle]
+pub extern "C" fn android_main(app: slint::android::AndroidApp) {
     slint::android::init(app).expect("Slint init");
     start_editor();
 }
