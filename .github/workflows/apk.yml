@@ -38,10 +38,10 @@ jobs:
       - name: Instalar cargo-apk2
         run: cargo install cargo-apk2 --locked
 
-      - name: Compilar APK debug
-        run: cargo apk2 build --target aarch64-linux-android --lib
+      - name: Compilar APK release
+        run: cargo apk2 build --release --target aarch64-linux-android --lib
 
       - uses: actions/upload-artifact@v4
         with:
           name: mi_editor-apk
-          path: target/debug/apk/*.apk
+          path: target/release/apk/*.apk

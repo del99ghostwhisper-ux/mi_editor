@@ -8,9 +8,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 slint = { version = "1.19.0", features = ["backend-android-activity-06"] }
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-uuid = { version = "1.0", features = ["v4", "serde"] }
 
 # File picker nativo SOLO para escritorio
 [target.'cfg(not(target_os = "android"))'.dependencies]
@@ -21,7 +18,6 @@ avio = { version = "0.18", features = ["preview"] }
 slint-build = "1.19.0"
 
 [package.metadata.android]
-use_aapt2 = true
 package = "com.ghostwhisper.mieditor"
 build_targets = ["aarch64-linux-android"]
 apk_name = "mi_editor"
@@ -52,3 +48,9 @@ max_sdk_version = 32
 
 [[package.metadata.android.uses_permission]]
 name = "android.permission.READ_MEDIA_VIDEO"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"
