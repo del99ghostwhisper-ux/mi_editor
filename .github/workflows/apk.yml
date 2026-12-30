@@ -7,8 +7,6 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    env:
-      ANDROID_HOME: ${{ env.ANDROID_HOME }}
     steps:
       - uses: actions/checkout@v4
 
@@ -18,7 +16,7 @@ jobs:
 
       - name: Localizar sdkmanager
         run: |
-          SDKM=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | head -1)
+          SDKM=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
           echo "SDKM=$SDKM" >> $GITHUB_ENV
           echo "sdkmanager en: $SDKM"
 
@@ -31,6 +29,9 @@ jobs:
           NDK_VER=$(ls $ANDROID_HOME/ndk | sort -V | tail -1)
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK_VER" >> $GITHUB_ENV
           echo "NDK: $ANDROID_HOME/ndk/$NDK_VER"
+
+      - name: Asegurar cargo en PATH
+        run: echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
       - uses: Swatinem/rust-cache@v2
 
