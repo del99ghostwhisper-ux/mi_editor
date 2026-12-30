@@ -5,7 +5,6 @@ mod curve_editor;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-#[cfg(not(target_os = "android"))]
 
 // --- Stubs Android ---
 #[cfg(target_os = "android")]
@@ -120,7 +119,7 @@ struct AppState {
 }
 
 impl AppState {
-    fn new(#[cfg(not(target_os = "android"))] timeline: Timeline) -> Self {
+    fn new(timeline: Timeline) -> Self {
         let mut kf_bezier = Keyframe::new(AnimProperty::Opacity, 5_000_000, 1.0);
         kf_bezier.easing = keyframe::Easing::Bezier;
         let clips = vec![
@@ -330,9 +329,9 @@ fn refresh_curve_editor(weak: &slint::Weak<EditorWindow>, state: &AppState, prop
         .map(|p| (p.x, p.y, true)).unwrap_or((0.0, 0.0, false));
     if let Some(w) = weak.upgrade() {
         w.set_curve_path(path.into());
-        w.set_curve_keyframes(positions.into_iter().map(|p| CurveKeyframe {
+        w.set_curve_keyframes(ModelRc::new(VecModel::from(positions.into_iter().map(|p| CurveKeyframe {
             id: p.id.into(), x: p.x, y: p.y, selected: p.selected,
-        }).collect::<Vec<_>>().into());
+        }).collect::<Vec<_>>()));
         w.set_curve_handle_in_x(in_h.x);
         w.set_curve_handle_in_y(in_h.y);
         w.set_curve_handle_in_visible(in_h.visible);
