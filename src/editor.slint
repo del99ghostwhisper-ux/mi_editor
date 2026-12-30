@@ -1,0 +1,753 @@
+import { VerticalBox, HorizontalBox, Button, Text, Slider, ListView } from "std-widgets.slint";
+
+// ═══════════ STRUCTS ═══════════
+export struct CurveKeyframe { id: string, x: float, y: float, selected: bool }
+
+export struct TimelineClip {
+    id: string, label: string,
+    offset-x: float, width-frac: float,
+    is-selected: bool, keyframe-xs: [float],
+}
+
+export struct FileItem {
+    path: string, name: string, is-video: bool, size-display: string,
+}
+
+// ═══════════ Botón de icono simple ═══════════
+component IconButton inherits Rectangle {
+    in property <string> glyph: "";
+    in property <bool> active: true;
+    in property <color> glyph-color: #ffffff;
+    callback clicked();
+
+    background: transparent;
+    opacity: root.active ? 1.0 : 0.35;
+
+    Text {
+        text: root.glyph;
+        color: root.glyph-color;
+        font-size: 24px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// ═══════════ Botón de barra inferior ═══════════
+component ToolButton inherits Rectangle {
+    in property <string> glyph: "";
+    in property <string> label: "";
+    in property <bool> enabled: true;
+    callback clicked();
+
+    background: transparent;
+    opacity: root.enabled ? 1.0 : 0.35;
+
+    VerticalBox {
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: root.glyph;
+            color: white;
+            font-size: 22px;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.label;
+            color: #b0b0b0;
+            font-size: 10px;
+            horizontal-alignment: center;
+        }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// ═══════════ CurveEditor ═══════════
+export component CurveEditor inherits Rectangle {
+    background: #1a1a1a;
+    clip: true;
+
+    in property <string> curve-path: "";
+    in property <[CurveKeyframe]> keyframes: [];
+    in property <float> handle-in-x: 0;
+    in property <float> handle-in-y: 0;
+    in property <bool> handle-in-visible: false;
+    in property <float> handle-out-x: 0;
+    in property <float> handle-out-y: 0;
+    in property <bool> handle-out-visible: false;
+    in property <float> playhead-x: -1;
+    in property <float> playhead-y: 0;
+    in property <float> selected-x: 0;
+    in property <float> selected-y: 0;
+    in property <bool> has-selection: false;
+    callback pointer-event(int kind, float x-norm, float y-norm);
+
+    for i in 0..5 : Rectangle {
+        x: 0; y: root.height * (i / 4.0);
+        width: root.width; height: 1px; background: #ffffff12;
+    }
+    Path {
+        x: 0; y: 0; width: root.width; height: root.height;
+        viewport-x: 0; viewport-y: 0; viewport-width: 1; viewport-height: 1;
+        commands: root.curve-path; stroke: #4FC3F7;
+        stroke-width: 0.008; fill: transparent;
+    }
+    Path {
+        visible: root.has-selection && root.handle-in-visible;
+        x: 0; y: 0; width: root.width; height: root.height;
+        viewport-width: 1; viewport-height: 1;
+        commands: "M " + root.selected-x + " " + root.selected-y
+                + " L " + root.handle-in-x + " " + root.handle-in-y;
+        stroke: #ffffff99; stroke-width: 0.004;
+    }
+    Path {
+        visible: root.has-selection && root.handle-out-visible;
+        x: 0; y: 0; width: root.width; height: root.height;
+        viewport-width: 1; viewport-height: 1;
+        commands: "M " + root.selected-x + " " + root.selected-y
+                + " L " + root.handle-out-x + " " + root.handle-out-y;
+        stroke: #ffffff99; stroke-width: 0.004;
+    }
+    if root.playhead-x >= 0 : Rectangle {
+        x: root.playhead-x * root.width - 0.75px;
+        y: 0; width: 1.5px; height: root.height; background: #FFC10799;
+    }
+    if root.playhead-x >= 0 : Rectangle {
+        x: root.playhead-x * root.width - 5px;
+        y: root.playhead-y * root.height - 5px;
+        width: 10px; height: 10px; border-radius: 5px; background: #FFC107;
+    }
+    if root.handle-in-visible : Rectangle {
+        x: root.handle-in-x * root.width - 8px;
+        y: root.handle-in-y * root.height - 8px;
+        width: 16px; height: 16px; border-radius: 8px;
+        background: white; border-width: 1px; border-color: #4FC3F7;
+    }
+    if root.handle-out-visible : Rectangle {
+        x: root.handle-out-x * root.width - 8px;
+        y: root.handle-out-y * root.height - 8px;
+        width: 16px; height: 16px; border-radius: 8px;
+        background: white; border-width: 1px; border-color: #4FC3F7;
+    }
+    for kf in root.keyframes : Rectangle {
+        x: kf.x * root.width - 7px;
+        y: kf.y * root.height - 7px;
+        width: 14px; height: 14px; border-radius: 7px;
+        background: kf.selected ? #4FC3F7 : #ffffffcc;
+        border-width: kf.selected ? 2px : 0px; border-color: white;
+    }
+    TouchArea {
+        x: 0; y: 0; width: root.width; height: root.height;
+        pointer-event(event) => {
+            let nx = event.position.x / self.width;
+            let ny = event.position.y / self.height;
+            if (event.kind == PointerEventKind.down) { root.pointer-event(0, nx, ny); }
+            else if (event.kind == PointerEventKind.up) { root.pointer-event(1, nx, ny); }
+            else if (event.kind == PointerEventKind.move) { root.pointer-event(2, nx, ny); }
+        }
+    }
+}
+
+// ═══════════ CoverWidget (Portada) ═══════════
+component CoverWidget inherits Rectangle {
+    in property <image> cover-image;
+    in property <bool> has-cover: false;
+    callback tapped();
+
+    background: #2a2a2c;
+    border-radius: 8px;
+    clip: true;
+
+    if root.has-cover : Image {
+        source: root.cover-image;
+        width: 100%; height: 100%; image-fit: cover;
+    }
+    if !root.has-cover : VerticalBox {
+        alignment: center;
+        spacing: 2px;
+        Text { text: "🖼"; font-size: 18px; horizontal-alignment: center; }
+        Text { text: "Portada"; color: #999; font-size: 9px; horizontal-alignment: center; }
+    }
+    TouchArea { clicked => { root.tapped(); } }
+}
+
+// ═══════════ FramePickerOverlay ═══════════
+component FramePickerOverlay inherits Rectangle {
+    in property <image> preview-image;
+    in property <float> position: 0;
+    in property <string> time-display: "00:00";
+    in property <string> total-time: "00:00";
+
+    callback scrub(float);
+    callback confirm();
+    callback cancel();
+
+    background: #000000dd;
+
+    VerticalBox {
+        padding: 16px; spacing: 12px;
+        Text { text: "Elige la portada"; color: white; font-size: 18px; horizontal-alignment: center; }
+        Rectangle {
+            background: #000; border-radius: 8px; min-height: 200px;
+            if root.preview-image.width > 0 : Image {
+                source: root.preview-image; width: 100%; height: 100%; image-fit: contain;
+            }
+        }
+        Text {
+            text: root.time-display + " / " + root.total-time;
+            color: #FFC107; font-size: 14px; horizontal-alignment: center;
+        }
+        Slider {
+            minimum: 0; maximum: 1; value: root.position;
+            changed(v) => { root.scrub(v); }
+        }
+        Text {
+            text: "Arrastra para encontrar el frame perfecto";
+            color: #888; font-size: 11px; horizontal-alignment: center;
+        }
+        HorizontalBox {
+            spacing: 8px; height: 48px;
+            Button { text: "Cancelar"; clicked => { root.cancel(); } }
+            Button { text: "Usar este frame"; clicked => { root.confirm(); } }
+        }
+    }
+}
+
+// ═══════════ FilePickerOverlay ═══════════
+component FilePickerOverlay inherits Rectangle {
+    in property <[FileItem]> files: [];
+    callback picked(string path);
+    callback cancel();
+
+    background: #000000ee;
+
+    VerticalBox {
+        padding: 16px; spacing: 12px;
+
+        Text {
+            text: "Elige un archivo";
+            color: white; font-size: 18px; horizontal-alignment: center;
+        }
+        Text {
+            text: root.files.length == 0
+                ? "No se encontraron archivos"
+                : root.files.length + " archivos encontrados";
+            color: #888; font-size: 12px; horizontal-alignment: center;
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            background: #1a1a1a;
+            border-radius: 8px;
+            clip: true;
+
+            ListView {
+                for f in root.files : Rectangle {
+                    height: 56px;
+                    background: #242424;
+                    border-radius: 6px;
+
+                    ta := TouchArea {
+                        clicked => { root.picked(f.path); }
+                    }
+
+                    HorizontalBox {
+                        padding: 8px; spacing: 12px;
+                        alignment: start;
+
+                        Text {
+                            text: f.is-video ? "🎬" : "🖼️";
+                            font-size: 24px;
+                            vertical-alignment: center;
+                        }
+                        VerticalBox {
+                            alignment: center;
+                            Text { text: f.name; color: white; font-size: 13px; }
+                            Text { text: f.size-display; color: #888; font-size: 11px; }
+                        }
+                    }
+                }
+            }
+        }
+
+        Button {
+            height: 44px;
+            text: "Cancelar";
+            clicked => { root.cancel(); }
+        }
+    }
+}
+
+// ═══════════ KeyframePanelOverlay ═══════════
+component KeyframePanelOverlay inherits Rectangle {
+    in property <int> current-property-index: 0;
+    in property <float> current-value: 1.0;
+    in property <string> current-unit: "";
+    in property <float> value-min: 0.0;
+    in property <float> value-max: 1.0;
+
+    in property <string> curve-path: "";
+    in property <[CurveKeyframe]> curve-keyframes: [];
+    in property <float> curve-handle-in-x: 0;
+    in property <float> curve-handle-in-y: 0;
+    in property <bool> curve-handle-in-visible: false;
+    in property <float> curve-handle-out-x: 0;
+    in property <float> curve-handle-out-y: 0;
+    in property <bool> curve-handle-out-visible: false;
+    in property <float> curve-playhead-x: -1;
+    in property <float> curve-playhead-y: 0;
+    in property <float> curve-selected-x: 0;
+    in property <float> curve-selected-y: 0;
+    in property <bool> curve-has-selection: false;
+
+    callback select-property(int);
+    callback set-value(float);
+    callback add-keyframe();
+    callback delete-keyframe();
+    callback curve-pointer(int, float, float);
+    callback close();
+
+    background: #0f0f0fee;
+
+    VerticalBox {
+        padding: 12px; spacing: 8px;
+
+        HorizontalBox {
+            height: 36px;
+            Text { text: "Keyframes"; color: white; font-size: 16px; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            IconButton { width: 40px; glyph: "✕"; clicked => { root.close(); } }
+        }
+
+        HorizontalBox {
+            height: 40px; spacing: 4px;
+            for i in 0..6 : Button {
+                text: i == 0 ? "Op" : i == 1 ? "Esc" : i == 2 ? "Rot" :
+                      i == 3 ? "X" : i == 4 ? "Y" : "Vol";
+                clicked => { root.select-property(i); }
+            }
+        }
+
+        CurveEditor {
+            height: 180px;
+            curve-path: root.curve-path;
+            keyframes: root.curve-keyframes;
+            handle-in-x: root.curve-handle-in-x;
+            handle-in-y: root.curve-handle-in-y;
+            handle-in-visible: root.curve-handle-in-visible;
+            handle-out-x: root.curve-handle-out-x;
+            handle-out-y: root.curve-handle-out-y;
+            handle-out-visible: root.curve-handle-out-visible;
+            playhead-x: root.curve-playhead-x;
+            playhead-y: root.curve-playhead-y;
+            selected-x: root.curve-selected-x;
+            selected-y: root.curve-selected-y;
+            has-selection: root.curve-has-selection;
+            pointer-event(k, x, y) => { root.curve-pointer(k, x, y); }
+        }
+
+        HorizontalBox {
+            height: 36px; spacing: 8px;
+            Text {
+                text: round(root.current-value * 100) / 100 + root.current-unit;
+                color: white; width: 60px; vertical-alignment: center;
+            }
+            Slider {
+                minimum: root.value-min; maximum: root.value-max;
+                value: root.current-value;
+                changed(v) => { root.set-value(v); }
+            }
+        }
+
+        HorizontalBox {
+            height: 40px; spacing: 8px;
+            Button { text: "＋ KF en playhead"; clicked => { root.add-keyframe(); } }
+            Button { text: "🗑 Borrar KF"; clicked => { root.delete-keyframe(); } }
+        }
+    }
+}
+
+// ═══════════ EditorWindow ═══════════
+export component EditorWindow inherits Window {
+    title: "Sencutfilm";
+    background: #000000;
+    preferred-width: 400px;
+    preferred-height: 860px;
+
+    // --- CALLBACKS existentes ---
+    callback undo();
+    callback redo();
+    callback play();
+    callback skip-prev();
+    callback skip-next();
+    callback split();
+    callback duplicate();
+    callback export();
+    callback select-property(int);
+    callback set-value(float);
+    callback add-keyframe();
+    callback delete-keyframe();
+    callback select-clip(string);
+    callback curve-pointer(int, float, float);
+    callback pick-cover();
+    callback fp-scrub(float);
+    callback fp-confirm();
+    callback fp-cancel();
+    callback open-file-picker();
+    callback file-picker-pick(string);
+    callback file-picker-cancel();
+
+    // --- CALLBACKS nuevos (barra superior / inferior) ---
+    callback home();
+    callback tool-audio();
+    callback tool-text();
+    callback tool-blank();
+    callback tool-aspect();
+
+    // --- PROPIEDADES existentes ---
+    in-out property <int> current-property-index: 0;
+    in-out property <float> current-value: 1.0;
+    in-out property <string> current-unit: "";
+    in-out property <float> value-min: 0.0;
+    in-out property <float> value-max: 1.0;
+
+    in-out property <string> preview-property-label: "Opacidad";
+    in-out property <string> preview-property-value: "100%";
+    in-out property <string> preview-time: "00:00";
+    in-out property <string> preview-total-time: "00:00";
+    in-out property <bool> has-clip: false;
+
+    in-out property <[TimelineClip]> timeline-clips: [];
+    in-out property <float> playhead-x: 0;
+    in-out property <bool> is-playing: false;
+
+    in-out property <string> curve-path: "";
+    in-out property <[CurveKeyframe]> curve-keyframes: [];
+    in-out property <float> curve-handle-in-x: 0;
+    in-out property <float> curve-handle-in-y: 0;
+    in-out property <bool> curve-handle-in-visible: false;
+    in-out property <float> curve-handle-out-x: 0;
+    in-out property <float> curve-handle-out-y: 0;
+    in-out property <bool> curve-handle-out-visible: false;
+    in-out property <float> curve-playhead-x: -1;
+    in-out property <float> curve-playhead-y: 0;
+    in-out property <float> curve-selected-x: 0;
+    in-out property <float> curve-selected-y: 0;
+    in-out property <bool> curve-has-selection: false;
+
+    in-out property <image> cover-image;
+    in-out property <bool> has-cover: false;
+
+    in-out property <bool> frame-picker-open: false;
+    in-out property <image> fp-preview-image;
+    in-out property <float> fp-position: 0;
+    in-out property <string> fp-time: "00:00";
+    in-out property <string> fp-total-time: "00:00";
+
+    in-out property <bool> file-picker-open: false;
+    in-out property <[FileItem]> media-files: [];
+
+    // --- PROPIEDAD nueva: panel de keyframes ---
+    in-out property <bool> keyframe-panel-open: false;
+
+    VerticalBox {
+
+        // ═══ BARRA SUPERIOR ═══
+        Rectangle {
+            height: 52px;
+            background: #000;
+
+            HorizontalBox {
+                padding-left: 8px; padding-right: 12px;
+                spacing: 8px;
+                alignment: center;
+
+                IconButton {
+                    width: 44px; height: 44px;
+                    glyph: "⌂";
+                    clicked => { root.home(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+
+                // Export pill
+                Rectangle {
+                    width: 88px; height: 36px;
+                    border-radius: 18px;
+                    background: #c8c8c8;
+
+                    Text {
+                        text: "Export";
+                        color: #111;
+                        font-size: 15px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea { clicked => { root.export(); } }
+                }
+            }
+        }
+
+        // ═══ PREVIEW (negro) ═══
+        Rectangle {
+            vertical-stretch: 1;
+            background: #000;
+        }
+
+        // ═══ TRANSPORTE ═══
+        Rectangle {
+            height: 52px;
+            background: #000;
+
+            HorizontalBox {
+                spacing: 6px;
+                alignment: center;
+
+                IconButton {
+                    width: 44px; height: 44px;
+                    glyph: "⬍";
+                    clicked => { root.tool-aspect(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+
+                IconButton {
+                    width: 44px; height: 44px;
+                    glyph: "⏮";
+                    clicked => { root.skip-prev(); }
+                }
+                IconButton {
+                    width: 44px; height: 44px;
+                    glyph: root.is-playing ? "⏸" : "▶";
+                    clicked => { root.play(); }
+                }
+                IconButton {
+                    width: 44px; height: 44px;
+                    glyph: "⏭";
+                    clicked => { root.skip-next(); }
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                IconButton {
+                    width: 40px; height: 44px;
+                    glyph: "↶";
+                    glyph-color: #a0a0a0;
+                    clicked => { root.undo(); }
+                }
+                IconButton {
+                    width: 40px; height: 44px;
+                    glyph: "↷";
+                    glyph-color: #a0a0a0;
+                    clicked => { root.redo(); }
+                }
+            }
+        }
+
+        // ═══ LECTURA DE TIEMPO + KEYFRAME DIAMANTE ═══
+        Rectangle {
+            height: 32px;
+            background: #000;
+
+            HorizontalBox {
+                padding-left: 16px; padding-right: 12px;
+                spacing: 8px;
+                alignment: center;
+
+                Text {
+                    text: root.preview-time;
+                    color: white;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                Text { text: "·"; color: #666; vertical-alignment: center; }
+                Text {
+                    text: root.preview-total-time;
+                    color: #888;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                Text { text: "·"; color: #666; vertical-alignment: center; }
+                Text {
+                    text: root.preview-time;
+                    color: #888;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                // Botón diamante keyframe (abre el panel de curvas)
+                IconButton {
+                    width: 36px; height: 32px;
+                    glyph: "◆";
+                    glyph-color: root.keyframe-panel-open ? #4FC3F7 : #ffffff;
+                    clicked => { root.keyframe-panel-open = !root.keyframe-panel-open; }
+                }
+            }
+        }
+
+        // ═══ TIMELINE (Portada izq · clips centro · + derecha) ═══
+        Rectangle {
+            height: 84px;
+            background: #161616;
+
+            HorizontalBox {
+                padding: 8px;
+                spacing: 8px;
+                alignment: center;
+
+                CoverWidget {
+                    width: 64px; height: 64px;
+                    cover-image: root.cover-image;
+                    has-cover: root.has-cover;
+                    tapped => { root.pick-cover(); }
+                }
+
+                // Tira del timeline
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 64px;
+                    background: #1e1e20;
+                    border-radius: 8px;
+                    clip: true;
+
+                    for clip in root.timeline-clips : Rectangle {
+                        x: clip.offset-x * parent.width;
+                        y: 4px;
+                        width: clip.width-frac * parent.width;
+                        height: parent.height - 8px;
+                        background: clip.is-selected ? #2a4a5a : #2a2a2c;
+                        border-width: clip.is-selected ? 2px : 0px;
+                        border-color: #4FC3F7; border-radius: 6px;
+
+                        ta := TouchArea {
+                            clicked => { root.select-clip(clip.id); }
+                        }
+                        Text {
+                            text: clip.label; color: white; font-size: 10px;
+                            horizontal-alignment: center; vertical-alignment: center;
+                        }
+                        for kfx in clip.keyframe-xs : Path {
+                            x: kfx * parent.width - 5px;
+                            y: parent.height * 0.72 - 5px;
+                            width: 10px; height: 10px;
+                            commands: "M 5 0 L 10 5 L 5 10 L 0 5 Z";
+                            fill: #4FC3F7; stroke-width: 0px;
+                        }
+                    }
+
+                    if root.playhead-x >= 0 && root.timeline-clips.length > 0 : Rectangle {
+                        x: root.playhead-x * self.width - 1px;
+                        y: 0; width: 2px; height: self.height; background: #FFC107;
+                    }
+
+                    if root.timeline-clips.length == 0 : Text {
+                        text: "";
+                        color: #555;
+                    }
+                }
+
+                // Botón + azul
+                Rectangle {
+                    width: 64px; height: 64px;
+                    border-radius: 32px;
+                    background: #3B82F6;
+
+                    Text {
+                        text: "+";
+                        color: white;
+                        font-size: 30px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea { clicked => { root.open-file-picker(); } }
+                }
+            }
+        }
+
+        // ═══ BARRA INFERIOR ═══
+        Rectangle {
+            height: 68px;
+            background: #0e0e0e;
+
+            HorizontalBox {
+                alignment: center;
+
+                ToolButton {
+                    width: 20%; height: 100%;
+                    glyph: "♪"; label: "Audio";
+                    clicked => { root.tool-audio(); }
+                }
+                ToolButton {
+                    width: 20%; height: 100%;
+                    glyph: "T"; label: "Text";
+                    clicked => { root.tool-text(); }
+                }
+                ToolButton {
+                    width: 20%; height: 100%;
+                    glyph: "CC"; label: "Captions";
+                    enabled: false;
+                }
+                ToolButton {
+                    width: 20%; height: 100%;
+                    glyph: "▤"; label: "Files";
+                    clicked => { root.open-file-picker(); }
+                }
+                ToolButton {
+                    width: 20%; height: 100%;
+                    glyph: "▭"; label: "Blank";
+                    clicked => { root.tool-blank(); }
+                }
+            }
+        }
+    }
+
+    // ═══════════ OVERLAYS ═══════════
+
+    if root.keyframe-panel-open : KeyframePanelOverlay {
+        x: 0; y: 0; width: root.width; height: root.height;
+        current-property-index: root.current-property-index;
+        current-value: root.current-value;
+        current-unit: root.current-unit;
+        value-min: root.value-min;
+        value-max: root.value-max;
+        curve-path: root.curve-path;
+        curve-keyframes: root.curve-keyframes;
+        curve-handle-in-x: root.curve-handle-in-x;
+        curve-handle-in-y: root.curve-handle-in-y;
+        curve-handle-in-visible: root.curve-handle-in-visible;
+        curve-handle-out-x: root.curve-handle-out-x;
+        curve-handle-out-y: root.curve-handle-out-y;
+        curve-handle-out-visible: root.curve-handle-out-visible;
+        curve-playhead-x: root.curve-playhead-x;
+        curve-playhead-y: root.curve-playhead-y;
+        curve-selected-x: root.curve-selected-x;
+        curve-selected-y: root.curve-selected-y;
+        curve-has-selection: root.curve-has-selection;
+        select-property(i) => { root.select-property(i); }
+        set-value(v) => { root.set-value(v); }
+        add-keyframe => { root.add-keyframe(); }
+        delete-keyframe => { root.delete-keyframe(); }
+        curve-pointer(k, x, y) => { root.curve-pointer(k, x, y); }
+        close => { root.keyframe-panel-open = false; }
+    }
+
+    if root.frame-picker-open : FramePickerOverlay {
+        x: 0; y: 0; width: root.width; height: root.height;
+        preview-image: root.fp-preview-image;
+        position: root.fp-position;
+        time-display: root.fp-time;
+        total-time: root.fp-total-time;
+        scrub(v) => { root.fp-scrub(v); }
+        confirm => { root.fp-confirm(); }
+        cancel => { root.fp-cancel(); }
+    }
+
+    if root.file-picker-open : FilePickerOverlay {
+        x: 0; y: 0; width: root.width; height: root.height;
+        files: root.media-files;
+        picked(p) => { root.file-picker-pick(p); }
+        cancel => { root.file-picker-cancel(); }
+    }
+}
+
+     
