@@ -637,7 +637,7 @@ export component EditorWindow inherits Window {
 
                     if root.playhead-x >= 0 && root.timeline-clips.length > 0 : Rectangle {
                         x: root.playhead-x * self.width - 1px;
-                        y: 0; width: 2px; height: self.height; background: #FFC107;
+                        y: 0; width: 2px; height: root.height; background: #FFC107;
                     }
 
                     if root.timeline-clips.length == 0 : Text {
