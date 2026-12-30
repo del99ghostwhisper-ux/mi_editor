@@ -5,7 +5,42 @@ mod curve_editor;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+#[cfg(not(target_os = "android"))]
 use avio::{Clip, Command, Editor, EncoderConfig, Timeline};
+
+// --- Stubs Android ---
+#[cfg(target_os = "android")]
+#[derive(Debug, Clone)]
+pub enum ClipProperty {
+    Opacity(f32),
+    Volume(f32),
+    Transform { x: f32, y: f32, scale: f32, rotation: f32 },
+}
+
+#[cfg(target_os = "android")]
+#[derive(Debug)]
+pub struct Editor;
+
+#[cfg(target_os = "android")]
+impl Editor {
+    pub fn new(_timeline: Timeline) -> Self { Editor }
+    pub fn apply(&self, _cmd: &Command) -> Result<(), String> { Ok(()) }
+}
+
+#[cfg(target_os = "android")]
+#[derive(Debug, Clone)]
+pub enum Command {
+    SetClipProperty { clip: String, property: ClipProperty },
+}
+
+#[cfg(target_os = "android")]
+#[derive(Debug, Clone)]
+pub struct Timeline;
+
+#[cfg(not(target_os = "android"))]
+use avio::{Clip, Command, Editor, EncoderConfig, Timeline, ClipProperty};
+// ---------------------------------------------------------
+
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
 
 use keyframe::{AnimProperty, HandleKind, Keyframe, KeyframeEvaluator};
@@ -37,7 +72,7 @@ struct AppState {
 }
 
 impl AppState {
-    fn new(timeline: Timeline) -> Self {
+    fn new(#[cfg(not(target_os = "android"))] timeline: Timeline) -> Self {
         let mut kf_bezier = Keyframe::new(AnimProperty::Opacity, 5_000_000, 1.0);
         kf_bezier.easing = keyframe::Easing::Bezier;
         let clips = vec![
@@ -48,7 +83,10 @@ impl AppState {
             ClipState { id: "4".into(), label: "clip_04".into(), duration_us: 5_000_000, keyframes: vec![] },
         ];
         Self {
-            editor: Editor::new(timeline), clips,
+            #[cfg(not(target_os = "android"))]
+            editor: Editor::new(timeline),
+            #[cfg(target_os = "android")]
+            editor: Editor, clips,
             selected_clip: Some("1".into()),
             selected_property: AnimProperty::Opacity,
             selected_keyframe: None,
@@ -86,19 +124,20 @@ impl AppState {
         let source_us = self.selected_source_time_us().unwrap_or(0);
         KeyframeEvaluator::evaluate(&clip.keyframes, property, source_us)
     }
+    #[cfg(not(target_os = "android"))]
     fn sync_to_engine(&mut self) {
         let clip_id = match self.selected_clip_id() { Some(id) => id, None => return };
         let _ = self.editor.apply(&Command::SetClipProperty {
             clip: clip_id.clone(),
-            property: avio::ClipProperty::Opacity(self.evaluate_current(AnimProperty::Opacity)),
+            property: ClipProperty::Opacity(self.evaluate_current(AnimProperty::Opacity)),
         });
         let _ = self.editor.apply(&Command::SetClipProperty {
             clip: clip_id.clone(),
-            property: avio::ClipProperty::Volume(self.evaluate_current(AnimProperty::Volume)),
+            property: ClipProperty::Volume(self.evaluate_current(AnimProperty::Volume)),
         });
         let _ = self.editor.apply(&Command::SetClipProperty {
             clip: clip_id,
-            property: avio::ClipProperty::Transform {
+            property: ClipProperty::Transform {
                 scale: self.evaluate_current(AnimProperty::Scale),
                 rotation_deg: self.evaluate_current(AnimProperty::Rotation),
                 translate_x: self.evaluate_current(AnimProperty::PositionX),
@@ -519,5 +558,12 @@ fn wire_up(window: &EditorWindow, state: &Arc<Mutex<AppState>>) {
                 eprintln!("📁 File picker en Android: pendiente de integrar SAF");
             }
         });
+    }
+}
+
+#[cfg(target_os = "android")]
+impl AppState {
+    fn sync_to_engine(&mut self) {
+        // Stub: en Android no hay motor avio aún
     }
 }
