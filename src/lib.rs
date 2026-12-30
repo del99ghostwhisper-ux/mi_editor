@@ -6,7 +6,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[cfg(not(target_os = "android"))]
-use avio::{Clip, Command, Editor, EncoderConfig, Timeline};
 
 // --- Stubs Android ---
 #[cfg(target_os = "android")]
@@ -14,7 +13,7 @@ use avio::{Clip, Command, Editor, EncoderConfig, Timeline};
 pub enum ClipProperty {
     Opacity(f32),
     Volume(f32),
-    Transform { x: f32, y: f32, scale: f32, rotation: f32 },
+    Transform { scale: f32, rotation_deg: f32, translate_x: f32, translate_y: f32 },
 }
 
 #[cfg(target_os = "android")]
@@ -25,17 +24,66 @@ pub struct Editor;
 impl Editor {
     pub fn new(_timeline: Timeline) -> Self { Editor }
     pub fn apply(&self, _cmd: &Command) -> Result<(), String> { Ok(()) }
+    pub fn undo(&self) {}
+    pub fn redo(&self) {}
+    pub fn current(&self) -> Timeline { Timeline }
 }
 
 #[cfg(target_os = "android")]
 #[derive(Debug, Clone)]
 pub enum Command {
     SetClipProperty { clip: String, property: ClipProperty },
+    SplitClip { clip: String, at: std::time::Duration },
+    DuplicateClip { clip: String },
 }
 
 #[cfg(target_os = "android")]
 #[derive(Debug, Clone)]
 pub struct Timeline;
+
+#[cfg(target_os = "android")]
+impl Timeline {
+    pub fn builder() -> TimelineBuilder { TimelineBuilder }
+}
+
+#[cfg(target_os = "android")]
+pub struct TimelineBuilder;
+
+#[cfg(target_os = "android")]
+impl TimelineBuilder {
+    pub fn canvas(self, _w: u32, _h: u32) -> Self { self }
+    pub fn frame_rate(self, _fps: f32) -> Self { self }
+    pub fn video_track(self, _clips: Vec<Clip>) -> Self { self }
+    pub fn build(self) -> Result<Timeline, String> { Ok(Timeline) }
+}
+
+#[cfg(target_os = "android")]
+#[derive(Debug, Clone)]
+pub struct Clip;
+
+#[cfg(target_os = "android")]
+impl Clip {
+    pub fn new(_path: &str) -> Self { Clip }
+    pub fn duration(&self) -> Option<std::time::Duration> { None }
+}
+
+#[cfg(target_os = "android")]
+#[derive(Debug, Clone)]
+pub struct EncoderConfig;
+
+#[cfg(target_os = "android")]
+impl EncoderConfig {
+    pub fn builder() -> EncoderConfigBuilder { EncoderConfigBuilder }
+}
+
+#[cfg(target_os = "android")]
+pub struct EncoderConfigBuilder;
+
+#[cfg(target_os = "android")]
+impl EncoderConfigBuilder {
+    pub fn build(self) -> EncoderConfig { EncoderConfig }
+}
+// ---------------------------------------------------------
 
 #[cfg(not(target_os = "android"))]
 use avio::{Clip, Command, Editor, EncoderConfig, Timeline, ClipProperty};
@@ -174,6 +222,7 @@ impl AppState {
     }
 
     /// Añade un clip desde una ruta local al estado de la UI.
+    #[cfg(not(target_os = "android"))]
     fn add_clip_from_path(&mut self, path: &str) -> Result<(), String> {
         let p = std::path::Path::new(path);
         if !p.exists() {
@@ -283,7 +332,7 @@ fn refresh_curve_editor(weak: &slint::Weak<EditorWindow>, state: &AppState, prop
         w.set_curve_path(path.into());
         w.set_curve_keyframes(positions.into_iter().map(|p| CurveKeyframe {
             id: p.id.into(), x: p.x, y: p.y, selected: p.selected,
-        }).collect());
+        }).collect::<Vec<_>>().into());
         w.set_curve_handle_in_x(in_h.x);
         w.set_curve_handle_in_y(in_h.y);
         w.set_curve_handle_in_visible(in_h.visible);
@@ -308,6 +357,7 @@ fn android_main(app: slint::android::AndroidApp) {
 #[cfg(not(target_os = "android"))]
 fn main() { start_editor(); }
 
+#[cfg(not(target_os = "android"))]
 fn start_editor() {
     let timeline = Timeline::builder()
         .canvas(1920, 1080).frame_rate(30.0)
@@ -340,7 +390,9 @@ fn start_editor() {
 }
 
 fn wire_up(window: &EditorWindow, state: &Arc<Mutex<AppState>>) {
+    #[cfg(not(target_os = "android"))]
     { let s = state.clone(); window.on_undo(move || { s.lock().unwrap().editor.undo(); }); }
+    #[cfg(not(target_os = "android"))]
     { let s = state.clone(); window.on_redo(move || { s.lock().unwrap().editor.redo(); }); }
     {
         let s = state.clone(); let weak = window.as_weak();
@@ -369,6 +421,7 @@ fn wire_up(window: &EditorWindow, state: &Arc<Mutex<AppState>>) {
     }
     {
         let s = state.clone();
+    #[cfg(not(target_os = "android"))]
         window.on_split(move || {
             let mut st = s.lock().unwrap();
             let clip_id_opt = st.editor.current().video_tracks().first()
@@ -383,6 +436,7 @@ fn wire_up(window: &EditorWindow, state: &Arc<Mutex<AppState>>) {
     }
     {
         let s = state.clone();
+    #[cfg(not(target_os = "android"))]
         window.on_duplicate(move || {
             let mut st = s.lock().unwrap();
             let clip_id_opt = st.editor.current().video_tracks().first()
@@ -394,6 +448,7 @@ fn wire_up(window: &EditorWindow, state: &Arc<Mutex<AppState>>) {
     }
     {
         let s = state.clone();
+    #[cfg(not(target_os = "android"))]
         window.on_export(move || {
             let st = s.lock().unwrap();
             let config = EncoderConfig::builder().build();
@@ -533,7 +588,7 @@ fn wire_up(window: &EditorWindow, state: &Arc<Mutex<AppState>>) {
     {
         let s = state.clone();
         let weak = window.as_weak();
-        window.on_pick_file(move || {
+        window.on_pick_cover(move || {
             #[cfg(not(target_os = "android"))]
             {
                 if let Some(path) = rfd::FileDialog::new()
@@ -566,4 +621,25 @@ impl AppState {
     fn sync_to_engine(&mut self) {
         // Stub: en Android no hay motor avio aún
     }
+}
+
+#[cfg(target_os = "android")]
+fn start_editor() {
+    let timeline = Timeline::builder()
+        .canvas(1920, 1080).frame_rate(30.0)
+        .video_track(vec![])
+        .build().expect("timeline inválido");
+    let state = Arc::new(Mutex::new(AppState::new(timeline)));
+    let window = EditorWindow::new().expect("ventana");
+    wire_up(&window, &state);
+    {
+        let st = state.lock().unwrap();
+        refresh_all(&window.as_weak(), &st);
+        window.set_current_property_index(st.selected_property.index());
+        window.set_current_value(st.evaluate_current(st.selected_property));
+        window.set_current_unit(st.selected_property.unit().into());
+        let (lo, hi) = st.selected_property.range();
+        window.set_value_min(lo); window.set_value_max(hi);
+    }
+    window.run().expect("run");
 }
