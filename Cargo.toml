@@ -50,6 +50,12 @@ max_sdk_version = 32
 [[package.metadata.android.uses_permission]]
 name = "android.permission.READ_MEDIA_VIDEO"
 
+[package.metadata.android.signing.release]
+path = "release.jks"
+keystore_password = "ghostwhisper123"
+key_alias = "ghostwhisperdev"
+key_password = "ghostwhisper123"
+
 [profile.release]
 opt-level = "z"
 lto = true
