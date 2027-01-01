@@ -38,6 +38,12 @@ jobs:
       - name: Instalar cargo-apk2
         run: cargo install cargo-apk2 --locked
 
+      - name: Setup Java (para keytool)
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
       - name: Generar Keystore
 
         run: |
@@ -48,7 +54,8 @@ jobs:
 
             -storepass ghostwhisper123 -keypass ghostwhisper123 \
 
-            -dname "CN=GhostWhisper, OU=Dev, O=GhostWhisper, L=Local, S=Local, C=US"
+            -dname "CN=GhostWhisper, OU=Dev, O=GhostWhisper, L=Local, S=Local, C=US" \
+            -noprompt
 
       - name: Compilar APK release
         run: cargo apk2 build --release --target aarch64-linux-android --lib
